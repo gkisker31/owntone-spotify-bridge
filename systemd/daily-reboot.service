@@ -1,0 +1,6 @@
+[Unit]
+Description=Daily reboot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/safe-daily-reboot.sh
