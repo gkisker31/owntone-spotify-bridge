@@ -98,9 +98,33 @@ fi
 # 7. librespot authenticated recently
 if ! sudo journalctl -u raspotify-combined --since "1 hour ago" 2>/dev/null | grep -q "Authenticated as"; then
     # ok if its been authenticated silent, but check it is at least running
-    if ! pgrep -f "librespot.*combined.fifo" > /dev/null; then
+    if ! pgrep -f "librespot.*librespot-event-combined.sh" > /dev/null; then
         notify "librespot not running" "raspotify-combined has no librespot process" urgent
         OK=0
+    fi
+fi
+
+# 8. Librespot stuck in "device became inactive" — Spotify picker goes dead
+# after extended idle (librespot 0.8.0 chronic bug). Auto-recover IFF:
+#   - recent "device became inactive" events (>=2 in last 20 min)
+#   - AND no "active device" recovery in last 5 min
+#   - AND owntone is NOT currently playing (don't disrupt active listening)
+# Then restart raspotify-combined and ntfy.
+recent_inactive=$(sudo journalctl -u raspotify-combined --since "20 minutes ago" 2>/dev/null \
+    | grep -c "device became inactive")
+recent_active=$(sudo journalctl -u raspotify-combined --since "5 minutes ago" 2>/dev/null \
+    | grep -cE "active device <[a-f0-9]")
+if [ "$recent_inactive" -ge 2 ] && [ "$recent_active" -eq 0 ]; then
+    cur_state=$(curl -s --max-time 3 http://localhost:3692/api/player 2>/dev/null \
+        | python3 -c 'import sys,json; print(json.load(sys.stdin).get("state","?"))' 2>/dev/null)
+    cur_state=${cur_state:-?}
+    if [ "$cur_state" != "play" ]; then
+        logger -t owntone-health-probe "librespot stuck (inactive=$recent_inactive active=$recent_active state=$cur_state) — restarting raspotify-combined"
+        sudo systemctl restart raspotify-combined
+        notify "librespot auto-recovered" "Spotify picker was dead (device-inactive x$recent_inactive, no recovery). Restarted raspotify-combined." default
+        OK=0
+    else
+        logger -t owntone-health-probe "librespot inactive events seen (x$recent_inactive) but state=play — not restarting"
     fi
 fi
 

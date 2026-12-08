@@ -82,9 +82,11 @@ case "${PLAYER_EVENT:-}" in
         fi
         ;;
     paused)
-        http=$(deselect_entroom)
-        logger -t librespot-event-combined "pause: deselect EntRoom → $http"
-        put_pause
+        # NOTE: librespot fires paused in a transient loaded-but-not-playing state
+        # (between track_changed and playing). Teardown here caused owntone to return
+        # 500 on pause + re-do the handshake when playing fires. Skip the teardown
+        # for paused; only release on stopped / session_disconnected.
+        logger -t librespot-event-combined "pause event (ignored — keep EntRoom + owntone alive)"
         ;;
     session_disconnected|stopped)
         http=$(deselect_entroom)
