@@ -1,0 +1,15 @@
+[Unit]
+Description=Vinyl end-of-record detector — flips to spotify after 20 min of quiet
+After=pipewire.service owntone-dj.service
+Wants=pipewire.service
+
+[Service]
+Type=simple
+User=pi
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+ExecStart=/usr/bin/python3 /usr/local/bin/record-end-detector.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

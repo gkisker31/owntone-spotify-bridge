@@ -1,0 +1,6 @@
+[Unit]
+Description=Owntone stack health probe (replaces pyatv-era health probe)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/owntone-health-probe.sh

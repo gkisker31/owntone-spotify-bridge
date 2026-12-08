@@ -1,0 +1,17 @@
+[Unit]
+Description=Raspotify (Combined) - Spotify Connect for All Apple Devices
+After=network-online.target sound.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=/etc/raspotify/conf-combined
+ExecStartPre=/bin/bash -c 'for f in /srv/combined/combined.fifo /srv/combined/combined.fifo.metadata; do test -p "$f" || { rm -f "$f"; mkfifo "$f"; chmod 666 "$f"; }; done'
+ExecStart=/usr/local/bin/run-raspotify-combined.sh
+Restart=always
+RestartSec=5
+Type=simple
+ProtectSystem=no
+
+[Install]
+WantedBy=multi-user.target

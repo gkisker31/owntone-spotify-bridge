@@ -1,0 +1,10 @@
+[Unit]
+Description=Run owntone health probe every 2 min
+
+[Timer]
+OnBootSec=120
+OnUnitActiveSec=2min
+Unit=owntone-health-probe.service
+
+[Install]
+WantedBy=timers.target

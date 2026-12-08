@@ -1,0 +1,27 @@
+From owntone-patch-zero-metadata-delay Mon Sep 17 00:00:00 2001
+Subject: [PATCH] Zero metadata delay for pipe sources
+
+For live Spotify Connect via a pipe source, the AirPlay 2 output buffer
+delay (typically ~2 seconds) causes track metadata (title/artist/album/art)
+to apply at a future playback position. If the user skips between tracks
+faster than that delay, metadata lags one track behind.
+
+Pipe sources are live — audio and metadata should apply immediately, not
+be scheduled against a future buffer position.
+
+---
+ src/player.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/player.c b/src/player.c
+--- a/src/player.c
++++ b/src/player.c
+@@ -1063,7 +1063,7 @@ event_read_metadata(struct input_metadata *metadata)
+       metadata->pos_ms = 0;
+     }
+   else
+-    delay = pb_session.reading_now->output_buffer_samples;
++    delay = 0; /* pipe source — apply metadata immediately for live Spotify Connect */
+ 
+   ret = metadata_pending_add(metadata, pb_session.pos + delay);
+   if (ret < 0)
