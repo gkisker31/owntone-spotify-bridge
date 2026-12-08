@@ -1,0 +1,10 @@
+[Unit]
+Description=Run local-backup daily at 04:15 (after safe-daily-reboot, before any morning use)
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+Persistent=true
+Unit=local-backup.service
+
+[Install]
+WantedBy=timers.target

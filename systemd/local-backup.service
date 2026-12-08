@@ -1,0 +1,6 @@
+[Unit]
+Description=Daily local backup of owntone stack critical state
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/local-backup.sh
