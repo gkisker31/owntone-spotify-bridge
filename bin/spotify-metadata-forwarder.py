@@ -75,13 +75,27 @@ def assemble(track):
             max_raw = budget * 3 // 4
             if len(art) > max_raw:
                 from PIL import Image
-                img = Image.open(io.BytesIO(art)).convert("RGB").resize((48, 48), Image.LANCZOS)
-                out = io.BytesIO()
-                img.save(out, format="JPEG", quality=55)
-                art = out.getvalue()
-                log(f"PICT resized to 48x48 ({len(art)} bytes)")
-            buf += shairport_item("ssnc", "PICT", art)
-            log(f"PICT added ({len(art)} bytes, total buf {len(buf) + len(art)*4//3 + 200})")
+                img = Image.open(io.BytesIO(art)).convert("RGB")
+                # Re-encode at original resolution with decreasing quality before
+                # downscaling, to preserve sharpness as long as possible.
+                art = None
+                for q in [70, 55, 40, 30]:
+                    out = io.BytesIO()
+                    img.save(out, format="JPEG", quality=q)
+                    candidate = out.getvalue()
+                    if len(candidate) <= max_raw:
+                        art = candidate
+                        log(f"PICT re-encoded at quality={q} ({len(art)} bytes)")
+                        break
+                if art is None:
+                    # Last resort: downscale to 56×56
+                    out = io.BytesIO()
+                    img.resize((56, 56), Image.LANCZOS).save(out, format="JPEG", quality=55)
+                    art = out.getvalue()
+                    log(f"PICT downscaled to 56x56 ({len(art)} bytes)")
+            if art:
+                buf += shairport_item("ssnc", "PICT", art)
+                log(f"PICT added ({len(art)} bytes)")
         except Exception as e:
             log(f"art fetch/resize failed: {e}")
     buf += shairport_item("ssnc", "mden", b"")

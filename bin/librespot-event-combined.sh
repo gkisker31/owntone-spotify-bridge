@@ -13,7 +13,7 @@ logger -t librespot-event-combined "event=${PLAYER_EVENT:-NULL} track=${TRACK_ID
 CMB=http://localhost:3692
 FIFO=/srv/combined/combined.fifo
 SENT=/var/run/librespot-combined-primed
-ENT_ROOM=__APPLE_TV_ID__
+ENT_ROOM=240416471248975
 
 owntone_state() {
     curl -s --max-time 3 "$CMB/api/player" 2>/dev/null \
@@ -52,10 +52,12 @@ verify_play_with_retries() {
 
 case "${PLAYER_EVENT:-}" in
     track_changed)
-        # Fetch + forward Spotify track metadata (async). PICT excluded to
-        # avoid owntone parser errors on large payloads.
+        # Fetch + forward Spotify track metadata SYNCHRONOUSLY so the .metadata
+        # pipe is written before the playing event triggers owntone's AirPlay
+        # RTSP ANNOUNCE. owntone holds the pipe open at all times, so the write
+        # succeeds even while paused between tracks.
         if [ -n "${TRACK_ID:-}" ]; then
-            (/usr/local/bin/spotify-metadata-forwarder.py "$TRACK_ID" 2>&1 | logger -t spotify-metadata) &
+            /usr/local/bin/spotify-metadata-forwarder.py "$TRACK_ID" 2>&1 | logger -t spotify-metadata
         fi
         ;;
 
