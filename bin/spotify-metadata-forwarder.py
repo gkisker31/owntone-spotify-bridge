@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Spotify metadata forwarder — single atomic write per track_changed."""
-import base64, json, os, sys, time, urllib.request
+import base64, io, json, os, sys, time, urllib.request
 
 CRED_FILE = "/etc/spotify-webapi.env"
 META_FIFO = "/srv/combined/combined.fifo.metadata"
@@ -64,20 +64,26 @@ def assemble(track):
     artist = ", ".join(a["name"] for a in track["artists"])
     buf += shairport_item("core", "asar", artist.encode("utf-8"))
     buf += shairport_item("core", "asal", track["album"]["name"].encode("utf-8"))
-    # Album art — only if the entire assembled buffer stays under PIPE_BUF (4096)
+    # Album art — fit within PIPE_BUF (4096). If Spotify's smallest thumbnail
+    # is still too large, resize to 48×48 via PIL so we always clear stale art.
     if track["album"].get("images"):
         art_url = track["album"]["images"][-1]["url"]
         try:
             with urllib.request.urlopen(art_url, timeout=10) as r:
                 art = r.read()
-            # rough base64 overhead + XML wrapper = ~200 bytes
-            if len(buf) + len(art) * 4 // 3 + 200 < 3800:
-                buf += shairport_item("ssnc", "PICT", art)
-                log(f"PICT added ({len(art)} bytes)")
-            else:
-                log(f"PICT skipped: buf+{len(art)}B would exceed PIPE_BUF")
+            budget = 4090 - len(buf) - 200  # bytes available for base64-encoded art
+            max_raw = budget * 3 // 4
+            if len(art) > max_raw:
+                from PIL import Image
+                img = Image.open(io.BytesIO(art)).convert("RGB").resize((48, 48), Image.LANCZOS)
+                out = io.BytesIO()
+                img.save(out, format="JPEG", quality=55)
+                art = out.getvalue()
+                log(f"PICT resized to 48x48 ({len(art)} bytes)")
+            buf += shairport_item("ssnc", "PICT", art)
+            log(f"PICT added ({len(art)} bytes, total buf {len(buf) + len(art)*4//3 + 200})")
         except Exception as e:
-            log(f"art fetch failed: {e}")
+            log(f"art fetch/resize failed: {e}")
     buf += shairport_item("ssnc", "mden", b"")
     return bytes(buf)
 
